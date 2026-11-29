@@ -23,6 +23,7 @@ import { UserProfile, ChatMessage, Recipe, ChatSession, GuestQuota } from '../ty
 import { apiService } from '../api';
 import { normalizeDish, formatDifficulty } from '../utils/dishUtils';
 import { publishGuestQuota } from '../utils/guestQuota';
+import { getReferenceLabel, REFERENCE_LABEL_TEXT, ReferenceLabel } from '../utils/referenceRecipe';
 import { toast, showConfirm } from './NotificationModal';
 import { MarkdownText } from './MarkdownText';
 
@@ -123,15 +124,11 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
     return list.slice(0, 6);
   }, []);
 
-  // Câu trả lời có dạng công thức (nguyên liệu / các bước) nhưng không kèm thẻ món nào trong CSDL
-  // => công thức do AI tự đề xuất, phải gắn nhãn "Gợi ý tham khảo"
-  const isReferenceRecipe = useCallback((msg: ChatMessage): boolean => {
-    if (msg.role !== 'assistant' && msg.sender !== 'assistant') return false;
-    if (msg.outcome === 'out_of_scope' || msg.outcome === 'error') return false;
-    if (getDishesForMessage(msg).length > 0) return false;
-    const text = msg.content || msg.text || '';
-    return /nguyên liệu|cách làm|các bước|bước\s*\d|^\s*\d+[.)]\s/im.test(text);
-  }, [getDishesForMessage]);
+  // Câu trả lời có công thức do AI soạn (món ngoài hệ thống hoặc phiên bản đã bỏ nguyên liệu kiêng) => gắn nhãn tham khảo
+  const referenceLabelOf = useCallback((msg: ChatMessage): ReferenceLabel => {
+    if (msg.role !== 'assistant' && msg.sender !== 'assistant') return null;
+    return getReferenceLabel(msg.content || msg.text || '', msg.outcome);
+  }, []);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
@@ -721,11 +718,11 @@ export const ChatbotView: React.FC<ChatbotViewProps> = ({
                     <span>{msg.timestamp || 'Vừa xong'}</span>
                   </div>
 
-                  {/* Công thức AI tự đề xuất, không có món tương ứng trong CSDL (UC07 luồng 3a, HLD mục 6 nhóm G) */}
-                  {isReferenceRecipe(msg) && (
+                  {/* Công thức do AI soạn, khác công thức trong CSDL (UC07 luồng 4a, HLD mục 6 nhóm G) */}
+                  {referenceLabelOf(msg) && (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-800">
                       <Info className="w-3.5 h-3.5 text-amber-600" />
-                      Gợi ý tham khảo (chưa có trong hệ thống)
+                      {REFERENCE_LABEL_TEXT[referenceLabelOf(msg)!]}
                     </span>
                   )}
 

@@ -13,6 +13,7 @@ import {
 import { UserProfile, Recipe } from '../types';
 import { normalizeDish, formatDifficulty } from '../utils/dishUtils';
 import { publishGuestQuota } from '../utils/guestQuota';
+import { getReferenceLabel, REFERENCE_LABEL_TEXT, ReferenceLabel } from '../utils/referenceRecipe';
 import { ChefLogo3D } from './ChefLogo3D';
 import { apiService } from '../api';
 import { toast, showConfirm } from './NotificationModal';
@@ -32,7 +33,7 @@ interface MiniMessage {
   /** Thẻ món do backend trả về, luôn là món có trong CSDL (FR-25) */
   dishes?: Recipe[];
   /** Công thức AI tự đề xuất, không có món tương ứng trong CSDL */
-  isReference?: boolean;
+  referenceLabel?: ReferenceLabel;
   dishIdea?: {
     title: string;
     calo: number;
@@ -151,9 +152,7 @@ export const FloatingChefWidget: React.FC<FloatingChefWidgetProps> = ({
       }
 
       const dishes = rawDishes.map(normalizeDish);
-      const isReference = dishes.length === 0
-        && outcome !== 'out_of_scope' && outcome !== 'error'
-        && /nguyên liệu|cách làm|các bước|bước\s*\d|^\s*\d+[.)]\s/im.test(replyText);
+      const referenceLabel = getReferenceLabel(replyText, outcome);
 
       const chefMsg: MiniMessage = {
         id: `c-${Date.now() + 1}`,
@@ -161,7 +160,7 @@ export const FloatingChefWidget: React.FC<FloatingChefWidgetProps> = ({
         text: replyText,
         timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
         dishes,
-        isReference,
+        referenceLabel,
       };
 
       setMessages(prev => [...prev, chefMsg]);
@@ -272,10 +271,10 @@ export const FloatingChefWidget: React.FC<FloatingChefWidgetProps> = ({
                   </div>
                 )}
                 <div className={`space-y-1.5 max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                  {msg.isReference && (
+                  {msg.referenceLabel && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-800">
                       <Info className="w-3 h-3 text-amber-600" />
-                      Gợi ý tham khảo (chưa có trong hệ thống)
+                      {REFERENCE_LABEL_TEXT[msg.referenceLabel]}
                     </span>
                   )}
                   <div
