@@ -248,6 +248,17 @@ export async function retrieveDishesWithStatus({ questionVector, content, pantry
   // Điều kiện định lượng trong câu hỏi (calo, đạm, tinh bột, chi phí, thời gian, độ khó, loại món): lọc theo số liệu CSDL.
   // Điều kiện nào loại hết món thì bỏ qua và báo cho mô hình biết không có món thỏa điều kiện đó.
   const qf = parseQuestionFilters(content);
+  // Người dùng nêu số món ("1 món canh") thì theo đúng số đó; không nêu thì gợi ý 2–4 món để có lựa chọn
+  const howMany = qf.dishCount ? `đúng ${qf.dishCount} món` : '2–4 món';
+
+  // Hỏi chung theo nguyên liệu phải kiêng ("gợi ý món cá" khi kiêng cá), không gọi đích danh món:
+  // món chứa nguyên liệu đó đã bị loại, yêu cầu mô hình nhắc ràng buộc và gắn thẻ món an toàn thay thế
+  if (named.length === 0 && forbiddenIngredientIds.size > 0) {
+    const mentioned = findMentionedIngredients(content, await getIngredientIndex(), forbiddenIngredientIds);
+    if (mentioned.length > 0) {
+      notes.push(`Câu hỏi nhắc tới nguyên liệu người dùng phải kiêng hoặc trái chế độ ăn bắt buộc: ${mentioned.join(', ')}. Các món chứa nguyên liệu này đã bị hệ thống loại khỏi danh sách. Nhắc lại ngắn gọn ràng buộc này (theo hồ sơ hoặc theo câu hỏi); KHÔNG gợi ý và KHÔNG soạn công thức có nguyên liệu đó; gợi ý và gắn thẻ ${howMany} an toàn trong danh sách để thay thế (nếu có đủ); outcome="answered".`);
+    }
+  }
   let pool = safe;
   const applied = [];
   for (const p of buildDishPredicates(qf)) {
@@ -255,8 +266,6 @@ export async function retrieveDishesWithStatus({ questionVector, content, pantry
     if (next.length > 0) { pool = next; applied.push(p.label); }
     else notes.push(`Không có món nào trong hệ thống thỏa điều kiện "${p.label}" (cùng các điều kiện khác của câu hỏi): nói rõ điều này, không khẳng định món khác thỏa điều kiện.`);
   }
-  // Người dùng nêu số món ("1 món canh") thì theo đúng số đó; không nêu thì gợi ý 2–4 món để có lựa chọn
-  const howMany = qf.dishCount ? `đúng ${qf.dishCount} món` : '2–4 món';
   if (applied.length > 0) {
     notes.push(`Danh sách món đã được hệ thống lọc đúng điều kiện: ${applied.join('; ')}. Gợi ý và gắn thẻ ${howMany} trong danh sách (nếu có đủ), nêu số liệu tương ứng của từng món lấy từ dữ liệu.`);
   } else if (qf.dishCount) {
@@ -337,6 +346,28 @@ function findNamedDishes(content, dishes, requested) {
     if (d && !found.includes(d)) found.unshift(d);
   }
   return found.slice(0, 2);
+}
+
+/**
+ * Tên các nguyên liệu bị cấm (thuộc forbiddenIds) được nhắc trong câu hỏi. So khớp có dấu, theo ranh giới từ
+ * để "cá" không khớp "cà", bỏ cụm "cá nhân"; tên dạng "Khổ qua (mướp đắng)" khớp cả tên chính lẫn tên trong ngoặc.
+ * Nguyên liệu cha và con cùng khớp thì chỉ giữ tên dài hơn. Tối đa 3 tên.
+ */
+function findMentionedIngredients(content, ingredients, forbiddenIds) {
+  const text = ` ${content.normalize('NFC').toLowerCase().replace(/cá nhân/g, ' ')} `;
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hits = [];
+  for (const ing of ingredients) {
+    if (!forbiddenIds.has(Number(ing.id)) || !ing.name) continue;
+    const name = ing.name.normalize('NFC').toLowerCase();
+    const aliases = [name.replace(/\(.*?\)/g, ''), ...[...name.matchAll(/\((.*?)\)/g)].map((m) => m[1])]
+      .map((a) => a.trim()).filter((a) => a.length >= 2);
+    const hit = aliases.find((a) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(a)}(?![\\p{L}\\p{N}])`, 'u').test(text));
+    if (hit) hits.push({ name: ing.name, hit });
+  }
+  hits.sort((a, b) => b.hit.length - a.hit.length);
+  const kept = hits.filter((h, i) => !hits.slice(0, i).some((o) => o.hit.includes(h.hit)));
+  return kept.slice(0, 3).map((h) => h.name);
 }
 
 /** Nguyên liệu (kèm định lượng) và các bước nấu của món, đệm 5 phút. Lỗi đọc thì bỏ qua (vẫn trả lời được). */
