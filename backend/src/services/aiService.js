@@ -292,7 +292,7 @@ async function callGeminiWithFailover({ prompt, maxOutputTokens = 900, temperatu
  * Sinh câu trả lời cho chatbot ở chế độ khách (mục 4.4).
  * Nhận nội dung câu hỏi, nguyên liệu có sẵn và các món liên quan đã truy hồi; trả về loại câu trả lời, nội dung và thẻ món.
  */
-export async function generateCulinaryReply({ content, fridge = {}, allergens = [], strictDiets = [], dishesContext = [], retrievalNotes = [], chatHistory = [], systemPrompt }) {
+export async function generateCulinaryReply({ content, fridge = {}, allergens = [], strictDiets = [], dishesContext = [], retrievalStatus = 'ok', retrievalNotes = [], chatHistory = [], systemPrompt }) {
   const normKey = normQuickKey(content);
 
   // 1. Câu hỏi gợi ý nhanh có câu trả lời soạn sẵn (nội dung soạn sẵn không lọc theo dị ứng)
@@ -310,7 +310,7 @@ export async function generateCulinaryReply({ content, fridge = {}, allergens = 
   }
 
   // 2. Câu hỏi đã trả lời gần đây (lấy từ bộ nhớ đệm)
-  const cacheKey = getCacheKey('guest', content, fridge, `${systemPrompt}|${allergens.map((a) => a.id).join(',')}|${dishesContext.map((d) => d.id).join(',')}|${retrievalNotes.join('|')}|${chatHistory.map((m) => m.content).join('|')}`);
+  const cacheKey = getCacheKey('guest', content, fridge, `${systemPrompt}|${allergens.map((a) => a.id).join(',')}|${dishesContext.map((d) => d.id).join(',')}|${retrievalStatus}|${retrievalNotes.join('|')}|${chatHistory.map((m) => m.content).join('|')}`);
   const cached = getFromCache(cacheKey);
   if (cached) {
     return cached;
@@ -324,7 +324,7 @@ export async function generateCulinaryReply({ content, fridge = {}, allergens = 
   }
 
   // 4. Tạo câu lệnh gửi mô hình (rút gọn dữ liệu để phản hồi nhanh)
-  const prompt = buildGeminiPrompt({ content, fridge, allergens, strictDiets, dishesContext, retrievalNotes, chatHistory, systemPrompt });
+  const prompt = buildGeminiPrompt({ content, fridge, allergens, strictDiets, dishesContext, retrievalStatus, retrievalNotes, chatHistory, systemPrompt });
 
   // Dịch vụ AI lỗi hoặc quá thời gian chờ thì ném lỗi để API trả 502 AI_SERVICE_ERROR / 504 AI_TIMEOUT (luồng 3a)
   const { rawText, tokenCount } = await callGeminiWithFailover({
@@ -398,7 +398,7 @@ const DATA_RULES = `QUY TẮC SỐ LIỆU:
 - Chỉ điền vào matched_dish_ids các món thật sự được nhắc tới trong câu trả lời; câu chào hỏi hoặc câu hỏi về món không có trong danh sách thì để rỗng.
 `;
 
-function buildGeminiPrompt({ content, fridge, allergens = [], strictDiets = [], dishesContext, retrievalNotes = [], chatHistory = [], systemPrompt }) {
+function buildGeminiPrompt({ content, fridge, allergens = [], strictDiets = [], dishesContext, retrievalStatus = 'ok', retrievalNotes = [], chatHistory = [], systemPrompt }) {
   // Lịch sử phiên khách (lưu tạm trong bộ nhớ backend) để hiểu câu hỏi nối tiếp
   const historyText = chatHistory
     .slice(-4)
@@ -420,7 +420,7 @@ Nếu câu hỏi hoàn toàn KHÔNG liên quan ẩm thực, dinh dưỡng, nấu
 ${allergyRules(allergens)}${dietRules(strictDiets)}
 DANH SÁCH MÓN ĂN HỆ THỐNG PHÙ HỢP (đã loại món chứa nguyên liệu dị ứng và món không hợp chế độ ăn bắt buộc; chỉ được giới thiệu thẻ món trong danh sách này):
 ${JSON.stringify(dishesSummary)}
-${dishesSummary.length === 0 ? '- Hệ thống KHÔNG có món phù hợp: được phép đề xuất công thức tự soạn (vẫn tuân thủ dị ứng và chế độ ăn ở trên), nhưng phải ghi rõ ngay đầu phần công thức là "(Công thức do AI đề xuất, chưa có trong hệ thống)"; matched_dish_ids để rỗng.\n' : ''}${notesBlock(retrievalNotes)}
+${retrievalStatus === 'all_excluded' ? '- Các món trong hệ thống đều chứa chất gây dị ứng hoặc trái chế độ ăn nêu trong câu hỏi nên đã bị loại: thông báo rõ điều này, KHÔNG soạn công thức, KHÔNG nới lỏng dị ứng hay chế độ ăn; chỉ đề xuất điều chỉnh các điều kiện không bắt buộc (thời gian nấu, độ khó, nguyên liệu có sẵn...); matched_dish_ids để rỗng; type="general".\n' : dishesSummary.length === 0 ? '- Hệ thống KHÔNG có món phù hợp: được phép đề xuất công thức tự soạn (vẫn tuân thủ dị ứng và chế độ ăn ở trên), nhưng phải ghi rõ ngay đầu phần công thức là "(Công thức do AI đề xuất, chưa có trong hệ thống)"; matched_dish_ids để rỗng.\n' : ''}${notesBlock(retrievalNotes)}
 ${DATA_RULES}
 NGUYÊN LIỆU TRONG TỦ LẠNH:
 ${fridgeInfo.length ? fridgeInfo.join('\n') : '(Không có)'}

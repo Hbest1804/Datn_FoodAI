@@ -183,7 +183,7 @@ async function answerGuestQuestion({ question, pantry, settings, guestId }) {
     const asked = await detectQuestionAllergens(question);
     const diet = await getDietConstraints({ content: question });
     const forbidden = new Set([...asked.ingredientIds, ...diet.forbiddenIngredientIds]);
-    const { dishes: dishesContext, notes: retrievalNotes } = await retrieveDishesWithStatus({
+    const { dishes: dishesContext, status: retrievalStatus, notes: retrievalNotes } = await retrieveDishesWithStatus({
       questionVector: topic.questionVector,
       content: question,
       pantry,
@@ -197,6 +197,7 @@ async function answerGuestQuestion({ question, pantry, settings, guestId }) {
       allergens: asked.allergens,
       strictDiets: diet.strict,
       dishesContext,
+      retrievalStatus,
       retrievalNotes,
       chatHistory: readGuestHistory(guestId),
       systemPrompt: settings.system_prompt,
