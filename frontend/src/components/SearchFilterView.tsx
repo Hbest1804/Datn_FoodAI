@@ -764,11 +764,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
                       {/* Macro Strip */}
                       {hasNutrition(recipe.macros) ? (
                         <div className="flex items-center justify-between py-2 border-y border-slate-100 text-xs font-semibold text-slate-700">
-                          <span>Calo: <strong className="text-orange-600">{formatMetric(recipe.macros.calories)}</strong></span>
-                          <span className="text-slate-300">•</span>
-                          <span>Đạm: {formatMetric(recipe.macros.protein, 'g')}</span>
-                          <span className="text-slate-300">•</span>
-                          <span>Carb: {formatMetric(recipe.macros.carbs, 'g')}</span>
+                          {/* API danh sách món chỉ trả calo: chỉ số nào chưa có thì không hiện thay vì "—" */}
+                          {[
+                            recipe.macros.calories != null && <span key="cal">Calo: <strong className="text-orange-600">{formatMetric(recipe.macros.calories)}</strong></span>,
+                            recipe.macros.protein != null && <span key="p">Đạm: {formatMetric(recipe.macros.protein, 'g')}</span>,
+                            recipe.macros.carbs != null && <span key="c">Carb: {formatMetric(recipe.macros.carbs, 'g')}</span>,
+                          ].filter(Boolean).flatMap((el, i) => (i ? [<span key={`d${i}`} className="text-slate-300">•</span>, el] : [el]))}
                         </div>
                       ) : (
                         <div className="py-2 border-y border-slate-100 text-xs font-semibold text-slate-500">
