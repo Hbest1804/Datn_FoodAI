@@ -414,7 +414,7 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
                 Khám phá thế giới <span className="text-orange-500">ẩm thực thông minh</span> cùng ChefAI
               </h1>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Hàng ngàn công thức chuẩn vị, tính toán dinh dưỡng tức thì từ AI. Đăng ký tài khoản miễn phí để mở khóa tính năng đề xuất theo khẩu vị riêng & tình trạng sức khỏe cá nhân.
+                100 món ăn Việt kèm công thức từng bước và thông tin dinh dưỡng, cùng trợ lý AI trả lời câu hỏi nấu ăn. Đăng ký tài khoản miễn phí để mở khóa tính năng đề xuất theo khẩu vị riêng & tình trạng sức khỏe cá nhân.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -692,8 +692,9 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
                   )}
                 </div>
 
-                {/* Phân bổ đa lượng */}
-                {!hasNutrition(currentGoldenMeal.macros) ? (
+                {/* Phân bổ đa lượng: API gợi ý chỉ trả calo, không có đạm/carbs/chất béo thì ẩn khối này thay vì hiện "—" */}
+                {[currentGoldenMeal.macros?.protein, currentGoldenMeal.macros?.carbs, currentGoldenMeal.macros?.fat].every(v => v == null)
+                  && hasNutrition(currentGoldenMeal.macros) ? null : !hasNutrition(currentGoldenMeal.macros) ? (
                   <div className="p-4 rounded-2xl border border-dashed border-slate-300 text-xs">
                     <div className="font-bold text-slate-700">{NO_NUTRITION_TEXT}</div>
                     <p className="text-slate-500 mt-0.5">Món này chưa được cập nhật calo và các chất dinh dưỡng.</p>

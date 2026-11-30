@@ -27,7 +27,7 @@ Cần Docker Engine có Compose plugin, một dự án Supabase và khóa Gemini
    Ý nghĩa từng biến xem chú thích trong `backend/.env.example`. Không đưa file `.env` lên Git.
 
 3. Tạo CSDL: mở SQL Editor của Supabase, chạy toàn bộ `backend/schema_chatbot_am_thuc.sql`
-   (bật `vector`, `pg_trgm`, `unaccent`, tạo 28 bảng, bật RLS, nạp dữ liệu nền).
+   (bật `vector`, `pg_trgm`, `unaccent`, tạo 26 bảng, bật RLS, nạp dữ liệu nền).
 
 4. (Chỉ trên server) tạo file `.env` ở thư mục gốc cho các biến của Compose:
 
