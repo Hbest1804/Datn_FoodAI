@@ -490,7 +490,10 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
                       <div className="h-full bg-emerald-600 transition-all duration-500" style={{ width: `${caloPercent(widgetData.dishCalo)}%` }} />
                     </div>
                     <div className="flex justify-between text-[11px] text-slate-500 font-medium">
-                      <span>Đạm: {formatMetric(widgetData.protein, 'g')} • Tinh bột: {formatMetric(widgetData.carbs, 'g')}</span>
+                      <span>{[
+                        widgetData.protein != null ? `Đạm: ${formatMetric(widgetData.protein, 'g')}` : null,
+                        widgetData.carbs != null ? `Tinh bột: ${formatMetric(widgetData.carbs, 'g')}` : null,
+                      ].filter(Boolean).join(' • ')}</span>
                       <span className="text-orange-600 flex items-center gap-1"><Clock className="w-3 h-3" />{formatMetric(widgetData.dishTime)} phút</span>
                     </div>
                   </div>
