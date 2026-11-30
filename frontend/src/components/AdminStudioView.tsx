@@ -2283,7 +2283,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Mô hình tự động đối chiếu các nhóm chất dị ứng (Hải sản, Đậu phộng, Lactose, Gluten, Trứng, Đậu nành) và hồ sơ khẩu vị của người dùng trước khi xuất công thức nấu ăn.
+                Backend lọc món theo nguyên liệu kiêng (mở rộng theo nhóm nguyên liệu cha – con) và chế độ ăn trong hồ sơ người dùng trước khi đưa danh sách món vào ngữ cảnh của mô hình; câu hỏi chứa từ cấm, mẫu tấn công prompt hoặc ngoài chủ đề ẩm thực bị từ chối, không gọi mô hình.
               </p>
             </div>
 

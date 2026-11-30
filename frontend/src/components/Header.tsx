@@ -192,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenRegisterModal}
               className="underline font-bold text-orange-600 hover:text-orange-700 transition-colors ml-1 cursor-pointer shrink-0"
             >
-              <span className="hidden sm:inline">Đăng ký ngay để mở khóa trọn đời & lưu thực đơn!</span>
+              <span className="hidden sm:inline">Đăng ký miễn phí để nhận gợi ý theo khẩu vị và lưu món yêu thích!</span>
               <span className="sm:hidden">Đăng ký</span>
             </button>
           </div>
