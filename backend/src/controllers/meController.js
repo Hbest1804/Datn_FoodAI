@@ -149,10 +149,13 @@ export async function uploadAvatar(req, res) {
  * các bảng dữ liệu cá nhân khác bị xóa dây chuyền theo users (users.id → auth.users.id ON DELETE CASCADE).
  */
 export async function deleteUserAccount(userId) {
+  // Xóa dòng users trước bằng service_role: dây chuyền xóa favorites/ratings chạy trigger cập nhật dishes.
+  // Nếu để auth.users xóa dây chuyền thì trigger chạy dưới vai trò supabase_auth_admin (không có quyền trên dishes)
+  // → Supabase báo "Database error deleting user" với tài khoản có món yêu thích hoặc đánh giá.
+  const { error: rowErr } = await supabaseAdmin.from('users').delete().eq('id', userId);
+  if (rowErr) throw rowErr;
   const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
   if (error && !/not.?found/i.test(error.message)) throw error;
-  // Phòng trường hợp không có ràng buộc tới auth.users (CSDL ngoài Supabase)
-  await supabaseAdmin.from('users').delete().eq('id', userId);
 }
 
 /**
