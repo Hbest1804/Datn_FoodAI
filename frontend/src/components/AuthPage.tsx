@@ -582,7 +582,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <div className="flex-1 h-px bg-slate-200" />
               </div>
               {GOOGLE_CLIENT_ID ? (
-                <GoogleSignInButton onCredential={handleGoogleCredential} onError={setErrorMessage} />
+                <GoogleSignInButton onCredential={handleGoogleCredential} onError={setErrorMessage}>
+                  <div className="w-full h-11 bg-white border border-slate-200 group-hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2">
+                    <GoogleIcon />
+                    Đăng nhập bằng Google
+                  </div>
+                </GoogleSignInButton>
               ) : (
                 <button
                   type="button"
