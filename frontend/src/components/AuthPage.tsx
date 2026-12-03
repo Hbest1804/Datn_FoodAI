@@ -148,7 +148,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }, [type]);
 
   // Register taste questionnaire states
-  const [selectedDiet, setSelectedDiet] = useState('Eat Clean');
+  // Chế độ ăn lấy từ CSDL (GET /meta/filters); mặc định không chọn, bấm lại để bỏ chọn
+  const [dietOptions, setDietOptions] = useState<Array<{ id: number; name: string }>>([]);
+  const [selectedDietId, setSelectedDietId] = useState<number | null>(null);
+  useEffect(() => {
+    if (type !== 'register' || dietOptions.length > 0) return;
+    let active = true;
+    apiService.meta.getFilters()
+      .then(f => { if (active) setDietOptions((f?.diet_types || []).map(d => ({ id: d.id, name: d.name }))); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [type, dietOptions.length]);
 
   // Forgot password states: 1 nhập email → 2 nhập mã xác thực → 3 đặt mật khẩu mới → 4 hoàn tất
   const [forgotStep, setForgotStep] = useState<1 | 2 | 3 | 4>(1);
@@ -278,6 +288,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         displayName: name.trim(),
       });
       const user = data.user;
+      // Lưu chế độ ăn đã chọn vào hồ sơ khẩu vị trước khi vào trang (trang chủ đọc hồ sơ ngay sau đó).
+      // Lưu lỗi vẫn cho vào tài khoản: người dùng chỉnh lại ở trang Hồ sơ khẩu vị.
+      const chosenDiet = dietOptions.find(d => d.id === selectedDietId);
+      if (chosenDiet && data.accessToken) {
+        await apiService.me.patchTasteProfile({ diet_type_ids: [chosenDiet.id] }).catch(err => {
+          console.warn('Không lưu được chế độ ăn khi đăng ký:', err);
+        });
+      }
       onLoginSuccess({
         id: user.id,
         name: user.display_name || name.trim(),
@@ -285,7 +303,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         role: 'user',
         roleLabel: 'Đầu bếp tại gia',
         isPro: true,
-        dietPreference: selectedDiet,
+        dietPreference: chosenDiet?.name || '',
         allergiesHardLock: [],
       });
     } catch (err: any) {
@@ -745,20 +763,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   <div>
                     <label className="text-[11px] font-bold text-slate-700 block mb-1.5">CHẾ ĐỘ ĂN ƯU TIÊN CỦA BẠN:</label>
                     <div className="flex flex-wrap gap-1.5">
-                      {['Eat Clean', 'Giảm cân / Low Carb', 'Ăn chay / Vegan', 'Tăng cơ giàu đạm'].map(diet => (
+                      {dietOptions.map(diet => (
                         <button
-                          key={diet}
+                          key={diet.id}
                           type="button"
-                          onClick={() => setSelectedDiet(diet)}
-                          className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-all cursor-pointer ${selectedDiet === diet
+                          aria-pressed={selectedDietId === diet.id}
+                          onClick={() => setSelectedDietId(prev => (prev === diet.id ? null : diet.id))}
+                          className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-all cursor-pointer ${selectedDietId === diet.id
                               ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
                               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                             }`}
                         >
-                          {diet}
+                          {diet.name}
                         </button>
                       ))}
                     </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      Không bắt buộc. Bấm lại để bỏ chọn; có thể đổi sau ở trang Hồ sơ khẩu vị.
+                    </p>
                   </div>
 
                 </div>
