@@ -124,6 +124,32 @@ function buildHourlyCurve(hourly: Array<{ hour: number; count: number }>) {
 // Số món mỗi trang trong bảng công thức
 const RECIPES_PER_PAGE = 15;
 
+/**
+ * Nút chỉ có biểu tượng, kèm nhãn chữ hiện ngay khi rê chuột, chạm hoặc dùng phím Tab
+ * (thuộc tính title của trình duyệt hiện chậm và không hiện khi bấm hay trên điện thoại).
+ */
+const IconActionButton: React.FC<{
+  label: string;
+  onClick: () => void;
+  className: string;
+  disabled?: boolean;
+  /** Nút cuối hàng: nhãn canh phải để không tràn ra ngoài bảng */
+  alignRight?: boolean;
+  children: React.ReactNode;
+}> = ({ label, onClick, className, disabled, alignRight, children }) => (
+  <div className="relative group/action">
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} className={className}>
+      {children}
+    </button>
+    <span
+      role="tooltip"
+      className={`pointer-events-none absolute bottom-full mb-1.5 z-20 whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-[11px] font-semibold text-white shadow-lg opacity-0 transition-opacity duration-100 group-hover/action:opacity-100 group-focus-within/action:opacity-100 ${alignRight ? 'right-0' : 'left-1/2 -translate-x-1/2'}`}
+    >
+      {label}
+    </span>
+  </div>
+);
+
 interface AdminStudioViewProps {
   onBackToUserMode: () => void;
   recipes: Recipe[];
@@ -1570,45 +1596,46 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                           </td>
                           <td className="py-4 text-right pr-6">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
+                              <IconActionButton
+                                label="Sửa thông tin, ảnh món"
                                 onClick={() => handleOpenEditDishModal(r)}
                                 className="p-1.5 hover:bg-orange-50 rounded-lg text-slate-500 hover:text-orange-600 cursor-pointer transition-colors"
-                                title="Chỉnh sửa thông tin & ảnh món ăn"
                               >
                                 <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
+                              </IconActionButton>
+                              <IconActionButton
+                                label="Soạn công thức"
                                 onClick={() => {
                                   setAdminTab('recipes');
                                   openRecipeForm(r);
                                 }}
                                 className="p-1.5 hover:bg-blue-50 rounded-lg text-slate-500 hover:text-blue-600 cursor-pointer transition-colors"
-                                title="Soạn công thức chi tiết cho món này"
                               >
                                 <BookOpen className="w-4 h-4" />
-                              </button>
-                              <button
+                              </IconActionButton>
+                              <IconActionButton
+                                label={reindexingDishId === r.id ? 'Đang cập nhật tìm kiếm AI...' : 'Cập nhật tìm kiếm AI cho món'}
                                 onClick={() => handleReindexDish(r.id)}
                                 disabled={reindexingDishId === r.id}
                                 className="p-1.5 hover:bg-amber-50 rounded-lg text-slate-500 hover:text-amber-600 cursor-pointer transition-colors"
-                                title="Cập nhật lại chỉ mục tìm kiếm thông minh"
                               >
                                 <Sparkles className={`w-4 h-4 ${reindexingDishId === r.id ? 'animate-spin text-amber-500' : ''}`} />
-                              </button>
-                              <button
+                              </IconActionButton>
+                              <IconActionButton
+                                label={(r.is_published ?? true) ? 'Ẩn món khỏi người dùng' : 'Công khai món'}
                                 onClick={() => handleTogglePublish(r)}
                                 className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-900 cursor-pointer transition-colors"
-                                title={(r.is_published ?? true) ? 'Ẩn món khỏi người dùng' : 'Công khai món'}
                               >
                                 {(r.is_published ?? true) ? <EyeOff className="w-4 h-4 text-slate-400" /> : <Eye className="w-4 h-4 text-emerald-600" />}
-                              </button>
-                              <button
+                              </IconActionButton>
+                              <IconActionButton
+                                label="Xóa món"
+                                alignRight
                                 onClick={() => handleDeleteDish(r.id)}
                                 className="p-1.5 hover:bg-rose-50 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer transition-colors"
-                                title="Xóa món ăn"
                               >
                                 <Trash2 className="w-4 h-4" />
-                              </button>
+                              </IconActionButton>
                             </div>
                           </td>
                         </tr>
@@ -2218,13 +2245,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                               >
                                 {u.status === 'active' ? 'Khóa' : 'Mở khóa'}
                               </button>
-                              <button
+                              <IconActionButton
+                                label="Xóa người dùng"
+                                alignRight
                                 onClick={() => handleDeleteUser(u.id)}
                                 className="p-1 hover:bg-rose-50 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
-                                title="Xóa người dùng"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              </IconActionButton>
                             </div>
                           </td>
                         </tr>
