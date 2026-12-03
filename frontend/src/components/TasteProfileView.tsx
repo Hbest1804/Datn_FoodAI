@@ -118,7 +118,7 @@ export const TasteProfileView: React.FC<TasteProfileViewProps> = ({
       apiService.me.getTasteProfile().catch(() => null),
       apiService.meta.getFilters().catch(() => null),
       apiService.ingredients.getIngredients({ limit: 100 }).catch(() => null),
-    ]).then(([backendProf, filters, ingredientsData]) => {
+    ]).then(async ([backendProf, filters, ingredientsData]) => {
       if (!isMounted) return;
       if (backendProf) {
         // Trường chưa khai báo (null) giữ giá trị mặc định của biểu mẫu
@@ -129,12 +129,25 @@ export const TasteProfileView: React.FC<TasteProfileViewProps> = ({
       }
 
       // Populate liked ingredients map from master list if available
-      const allIngs = ingredientsData?.data || [];
+      const allIngs: Array<{ id: number; name: string }> = [...(ingredientsData?.data || [])];
       if (allIngs.length > 0) {
         setPopularIngredients(allIngs.slice(0, 10).map((i: any) => ({ id: i.id, name: i.name })));
 
-        if (backendProf?.taste_prefs?.liked_ingredient_ids?.length) {
-          const matchedLiked = backendProf.taste_prefs.liked_ingredient_ids.map((id: number) => {
+        const likedIds: number[] = backendProf?.taste_prefs?.liked_ingredient_ids || [];
+        // API trả tối đa 100 nguyên liệu mỗi trang: nguyên liệu đã thích nằm ở trang sau thì tải nốt
+        // các trang còn lại để có tên, tránh hiện "Nguyên liệu #id"
+        const totalPages = Number(ingredientsData?.meta?.total_pages) || 1;
+        if (likedIds.some(id => !allIngs.some(i => i.id === id)) && totalPages > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, k) =>
+              apiService.ingredients.getIngredients({ limit: 100, page: k + 2 }).catch(() => null)),
+          );
+          rest.forEach(r => allIngs.push(...(r?.data || [])));
+          if (!isMounted) return;
+        }
+
+        if (likedIds.length) {
+          const matchedLiked = likedIds.map((id: number) => {
             const found = allIngs.find((i: any) => i.id === id);
             return found ? { id: found.id, name: found.name } : { id, name: `Nguyên liệu #${id}` };
           });
