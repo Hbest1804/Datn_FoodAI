@@ -73,6 +73,18 @@ export const tasteProfileApi = {
     return res.data;
   },
 
+  /** Cập nhật một phần hồ sơ (PATCH /me/taste-profile): trường không gửi giữ nguyên giá trị cũ */
+  async patchTasteProfile(data: UpdateTasteProfilePayload): Promise<BackendTasteProfile> {
+    const res = await apiClient<{
+      success: boolean;
+      data: BackendTasteProfile;
+    }>('/me/taste-profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+    return res.data;
+  },
+
   // ── Gợi ý cá nhân hóa ──────────────────────────────────────────────
   async getRecommendations(): Promise<Recipe[]> {
     const res = await apiClient<{
