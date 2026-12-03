@@ -99,6 +99,29 @@ export default function App() {
   const setCurrentTab = (tab: string) => navigate(TAB_PATHS[tab] ?? '/');
 
   const [currentUser, setCurrentUser] = useState<UserProfile>(DEFAULT_GUEST);
+
+  /** Đọc hồ sơ khẩu vị (GET /me/taste-profile) vào currentUser; gọi khi khôi phục phiên và ngay sau khi đăng nhập */
+  const loadTasteProfile = async () => {
+    try {
+      const p = await apiService.me.getTasteProfile();
+      if (!p) return;
+      setCurrentUser(prev => ({
+        ...prev,
+        spicinessLevel: p.taste_prefs?.spicy_level ?? prev.spicinessLevel,
+        saltinessLevel: p.taste_prefs?.salty_level ?? prev.saltinessLevel,
+        sweetnessLevel: p.taste_prefs?.sweet_level ?? prev.sweetnessLevel,
+        sournessLevel: p.taste_prefs?.sour_level ?? prev.sournessLevel,
+        targetCalories: p.calorie_goal ?? prev.targetCalories,
+        householdSize: p.household_size ?? prev.householdSize,
+        budgetPerMeal: p.budget_max ?? prev.budgetPerMeal,
+        dietPreference: p.diet_types?.map((d: any) => d.name).join(', ') || '',
+        tasteAccuracy: p.completeness ?? 0,
+        allergies: [],
+      }));
+    } catch {
+      // Hồ sơ có thể chưa có, giữ giá trị mặc định
+    }
+  };
   // Đã kiểm tra xong phiên đăng nhập hay chưa (tránh đá Admin ra khỏi /admin khi F5)
   const [sessionChecked, setSessionChecked] = useState<boolean>(false);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -176,27 +199,7 @@ export default function App() {
             joinedDate: u.created_at ? new Date(u.created_at).toLocaleDateString('vi-VN') : '',
           }));
 
-          // Try to fetch user's taste profile
-          try {
-            const profileRes = await apiService.me.getTasteProfile();
-            if (isMounted && profileRes) {
-              const p = profileRes;
-              setCurrentUser(prev => ({
-                ...prev,
-                spicinessLevel: p.taste_prefs?.spicy_level ?? prev.spicinessLevel,
-                saltinessLevel: p.taste_prefs?.salty_level ?? prev.saltinessLevel,
-                sweetnessLevel: p.taste_prefs?.sweet_level ?? prev.sweetnessLevel,
-                sournessLevel: p.taste_prefs?.sour_level ?? prev.sournessLevel,
-                targetCalories: p.calorie_goal ?? prev.targetCalories,
-                householdSize: p.household_size ?? prev.householdSize,
-                budgetPerMeal: p.budget_max ?? prev.budgetPerMeal,
-                dietPreference: p.diet_types?.map((d: any) => d.name).join(', ') || '',
-                allergies: [],
-              }));
-            }
-          } catch {
-            // Profile may be empty initially, which is fine
-          }
+          if (isMounted) await loadTasteProfile();
         }
       } catch (err: any) {
         // Chỉ đăng xuất khi máy chủ khẳng định phiên không còn hợp lệ. Mất mạng, 429 hay 5xx là lỗi tạm thời:
@@ -388,6 +391,8 @@ export default function App() {
 
   const handleLoginSuccess = (userPartial: Partial<UserProfile>, returnTo = '/') => {
     const isAdmin = userPartial.role === 'admin';
+    // Đăng nhập xong (không tải lại trang) cũng phải đọc hồ sơ khẩu vị, nếu không trang chủ báo "chưa thiết lập"
+    if (!isAdmin) void loadTasteProfile();
     setCurrentUser(prev => ({
       ...prev,
       ...userPartial,

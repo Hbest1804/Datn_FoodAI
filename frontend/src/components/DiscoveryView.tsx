@@ -563,7 +563,14 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
                 className="px-3.5 py-2 rounded-xl bg-surface-2 hover:bg-orange-50 text-xs font-semibold text-ink transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5 text-orange-500" />
-                Hồ sơ khẩu vị: <strong className={hasTasteGoal ? 'text-emerald-600' : 'text-orange-600'}>{hasTasteGoal ? 'đã hoàn thiện' : 'chưa thiết lập'}</strong>
+                Hồ sơ khẩu vị:{' '}
+                <strong className={currentUser.tasteAccuracy >= 100 ? 'text-emerald-600' : currentUser.tasteAccuracy > 0 ? 'text-amber-600' : 'text-orange-600'}>
+                  {currentUser.tasteAccuracy >= 100
+                    ? 'đã hoàn thiện'
+                    : currentUser.tasteAccuracy > 0
+                      ? `hoàn thiện ${currentUser.tasteAccuracy}%`
+                      : 'chưa thiết lập'}
+                </strong>
               </button>
               <button
                 onClick={onGoToProfile}
