@@ -58,6 +58,15 @@ export function extractRequestedDish(content) {
 export function findDishByRequestedName(requested, dishes = [], minCoverage = 0.8) {
   const want = tokens(requested);
   if (want.length === 0) return null;
+  // Phần tách được có thể dính thêm chữ trước, sau tên món ("bun cha ha noi mot phan",
+  // "dang giam can thi goi ga xe phay bap cai co on"): tên đầy đủ (từ 2 từ) của một món nằm nguyên cụm
+  // trong đó thì coi là hỏi món này; nhiều món khớp thì lấy tên dài nhất.
+  const padded = ` ${want.join(' ')} `;
+  const contained = dishes
+    .map((d) => ({ d, name: tokens(d.name) }))
+    .filter(({ name }) => name.length >= 2 && padded.includes(` ${name.join(' ')} `))
+    .sort((a, b) => b.name.length - a.name.length);
+  if (contained.length > 0) return contained[0].d;
   for (const d of dishes) {
     const have = new Set(tokens(d.name));
     const hit = want.filter((w) => have.has(w)).length;

@@ -13,7 +13,7 @@ import { normalizeText } from '../utils/textUtils.js';
 import { detectQuestionAllergenGroups, ingredientMatchesAllergen } from '../utils/allergenRules.js';
 import { looksLikePromptInjection } from '../utils/promptGuard.js';
 import { extractRequestedDish, findDishByRequestedName } from '../utils/requestedDish.js';
-import { buildDishPredicates, metricComparator, parseQuestionFilters } from '../utils/questionFilters.js';
+import { buildDishPredicates, metricComparator, metricValue, parseQuestionFilters, SORT_METRICS } from '../utils/questionFilters.js';
 import { buildDietFilter, detectQuestionDietCodes } from './dietService.js';
 import { ApiError } from '../utils/http.js';
 
@@ -302,6 +302,10 @@ export async function retrieveDishesWithStatus({ questionVector, content, pantry
   scored.sort((a, b) => (byMetric ? byMetric(a.dish, b.dish) : 0)
     || b.score - a.score || Number(b.dish.avg_rating) - Number(a.dish.avg_rating));
   const ordered = [...namedSafe, ...scored.map((s) => s.dish).filter((d) => !namedSafe.includes(d))];
+  // Câu hỏi "…nhất": backend tự tìm món đứng đầu và ghi rõ cho mô hình, vì mô hình đọc danh sách
+  // rồi tự so số liệu có thể chọn sai (vd nói món 34 g đạm là nhiều nhất trong khi có món 36 g)
+  const superlative = superlativeNote(qf, namedSafe.length >= 2 ? namedSafe : scored.map((s) => s.dish), namedSafe.length >= 2);
+  if (superlative) notes.push(superlative);
   const recipes = await getDishRecipes(namedSafe.map((d) => d.id));
   const top = ordered.slice(0, limit).map((d) => ({
     id: d.id,
@@ -327,6 +331,25 @@ export async function retrieveDishesWithStatus({ questionVector, content, pantry
     notes.push(`Người dùng hỏi về món: ${namedSafe.map((d) => d.name).join(', ')} (có "asked": true và công thức "recipe" trong dữ liệu). Trả lời theo đúng nguyên liệu, định lượng, các bước và thời gian trong "recipe"; số liệu dinh dưỡng lấy đúng dữ liệu; gắn thẻ món này.`);
   }
   return { dishes: top, status: top.length > 0 ? 'ok' : 'none', notes };
+}
+
+/**
+ * Ghi chú cho câu hỏi "…nhất" (qf.sortBy): món có chỉ số cao nhất / thấp nhất trong `candidates`
+ * (toàn bộ món phù hợp sau khi lọc, hoặc các món người dùng gọi tên khi so sánh từ 2 món). Món cùng giá trị thì nêu cả.
+ */
+function superlativeNote(qf, candidates, amongNamed) {
+  if (!qf.sortBy) return null;
+  const [key, dir] = qf.sortBy.split('_');
+  const metric = SORT_METRICS[key];
+  const withValue = candidates.map((d) => ({ d, v: metricValue(qf, d) })).filter((x) => x.v != null);
+  if (!metric || withValue.length === 0) return null;
+  const best = dir === 'desc' ? Math.max(...withValue.map((x) => x.v)) : Math.min(...withValue.map((x) => x.v));
+  const top = withValue.filter((x) => x.v === best).map((x) => x.d.name);
+  const fmt = (v) => `${v.toLocaleString('vi-VN')} ${metric.unit}${key === 'cost' && qf.people ? ` cho ${qf.people} người` : ''}`;
+  const word = { time: dir === 'asc' ? 'ngắn nhất (nấu nhanh nhất)' : 'dài nhất', cost: dir === 'asc' ? 'thấp nhất (rẻ nhất)' : 'cao nhất' }[key]
+    || (dir === 'desc' ? 'cao nhất' : 'thấp nhất');
+  const scope = amongNamed ? `trong các món người dùng hỏi (${withValue.length} món)` : `trên toàn bộ ${withValue.length} món phù hợp trong hệ thống (đã áp dụng các điều kiện của câu hỏi)`;
+  return `Người dùng hỏi món có ${metric.label} ${word}. Hệ thống đã so ${scope} và xếp danh sách món theo ${metric.label} ${dir === 'desc' ? 'giảm' : 'tăng'} dần. Kết quả theo dữ liệu: ${top.join(', ')} (${fmt(best)}) là món có ${metric.label} ${word}. Trả lời đúng ${top.length > 1 ? 'các món này' : 'món này'} là món ${word}, không nói món khác là ${word}; nếu nêu thêm món khác thì theo đúng thứ tự trong danh sách, kèm số liệu.`;
 }
 
 /**
