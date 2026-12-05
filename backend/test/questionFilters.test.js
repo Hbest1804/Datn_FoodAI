@@ -3,7 +3,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDishPredicates, costFor, parseQuestionFilters } from '../src/utils/questionFilters.js';
+import { buildDishPredicates, costFor, metricComparator, parseQuestionFilters } from '../src/utils/questionFilters.js';
 
 describe('parseQuestionFilters', () => {
   it('đọc calo, độ khó', () => {
@@ -47,6 +47,65 @@ describe('parseQuestionFilters', () => {
     assert.equal(parseQuestionFilters('Gợi ý món canh cho bữa tối').dishCount, undefined);
     assert.equal(parseQuestionFilters('Món này nấu cho 4 người được không?').dishCount, undefined);
     assert.equal(parseQuestionFilters('Từ món này có thể biến tấu gì?').dishCount, undefined);
+  });
+});
+
+describe('ngưỡng so hẳn và so có bằng', () => {
+  it('"dưới", "trên", "ít hơn" là so hẳn; "không quá", "tối đa", "từ", "trong vòng" là có bằng', () => {
+    assert.deepEqual(parseQuestionFilters('Món nào dưới 50 nghìn?'), { maxCost: 50000 });
+    assert.deepEqual(parseQuestionFilters('Món nào tối đa 50 nghìn?'), { maxCost: 50000, maxCostIncl: true });
+    assert.deepEqual(parseQuestionFilters('Món nào ít hơn 300 kcal?'), { maxKcal: 300 });
+    assert.deepEqual(parseQuestionFilters('Món nào không quá 300 calo?'), { maxKcal: 300, maxKcalIncl: true });
+    assert.deepEqual(parseQuestionFilters('Món nào hơn 500 kcal?'), { minKcal: 500 });
+    assert.deepEqual(parseQuestionFilters('Món có từ 25 g đạm?'), { minProtein: 25, minProteinIncl: true });
+    assert.deepEqual(parseQuestionFilters('Món nào dưới 15 g protein?'), { maxProtein: 15 });
+    assert.deepEqual(parseQuestionFilters('Món nấu trong vòng 30 phút'), { maxTime: 30, maxTimeIncl: true });
+    assert.deepEqual(parseQuestionFilters('Món nấu dưới 1 tiếng'), { maxTime: 60 });
+  });
+
+  it('bộ lọc dùng đúng loại so sánh', () => {
+    const dish = { est_cost: 40000, servings: 4, calories: 300, protein_g: 25, cook_time_minutes: 30 };
+    const pass = (q) => buildDishPredicates(parseQuestionFilters(q)).every((p) => p.test(dish));
+    assert.equal(pass('Món nào dưới 40 nghìn?'), false);
+    assert.equal(pass('Món nào không quá 40 nghìn?'), true);
+    assert.equal(pass('Món nào dưới 300 kcal?'), false);
+    assert.equal(pass('Món nào tối đa 300 kcal?'), true);
+    assert.equal(pass('Món nào trên 25 g đạm?'), false);
+    assert.equal(pass('Món nào ít nhất 25 g đạm?'), true);
+    assert.equal(pass('Món nào nấu dưới 30 phút?'), false);
+    assert.equal(pass('Món nào nấu trong 30 phút?'), true);
+  });
+
+  it('đọc số người ở nhiều cách nói', () => {
+    assert.equal(parseQuestionFilters('Nhà có ba người, món nào dưới 60k?').people, 3);
+    assert.equal(parseQuestionFilters('Cả nhà 5 người ăn món gì dưới 100 nghìn?').people, 5);
+  });
+});
+
+describe('câu hỏi "…nhất"', () => {
+  it('xếp theo chỉ số đứng ngay trước "nhất"', () => {
+    assert.equal(parseQuestionFilters('Món canh nào nấu nhanh nhất?').sortBy, 'time_asc');
+    assert.equal(parseQuestionFilters('Món nào tốn nhiều thời gian nhất?').sortBy, 'time_desc');
+    assert.equal(parseQuestionFilters('Món xào nào rẻ nhất?').sortBy, 'cost_asc');
+    assert.equal(parseQuestionFilters('Món nào đắt nhất?').sortBy, 'cost_desc');
+    assert.equal(parseQuestionFilters('Món nào giàu đạm nhất?').sortBy, 'protein_desc');
+    assert.equal(parseQuestionFilters('Món nào có protein cao nhất?').sortBy, 'protein_desc');
+    assert.equal(parseQuestionFilters('Món nào ít calo nhất?').sortBy, 'kcal_asc');
+    assert.equal(parseQuestionFilters('Món nào nhiều calo nhất?').sortBy, 'kcal_desc');
+    assert.equal(parseQuestionFilters('Món nào ít chất béo nhất?').sortBy, 'fat_asc');
+  });
+
+  it('không nhầm "lẩu" với "lâu", không xếp khi "nhất" không gắn chỉ số', () => {
+    assert.equal(parseQuestionFilters('Món lẩu nào ngon nhất?').sortBy, undefined);
+    assert.equal(parseQuestionFilters('Món nào được yêu thích nhất?').sortBy, undefined);
+  });
+
+  it('xếp đúng chiều, món thiếu số liệu xếp cuối', () => {
+    const dishes = [{ n: 'a', cook_time_minutes: 40 }, { n: 'b', cook_time_minutes: null }, { n: 'c', cook_time_minutes: 20 }];
+    const asc = [...dishes].sort(metricComparator({ sortBy: 'time_asc' })).map((d) => d.n);
+    assert.deepEqual(asc, ['c', 'a', 'b']);
+    const desc = [...dishes].sort(metricComparator({ sortBy: 'time_desc' })).map((d) => d.n);
+    assert.deepEqual(desc, ['a', 'c', 'b']);
   });
 });
 

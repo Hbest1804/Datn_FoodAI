@@ -45,6 +45,12 @@ describe('findDishByRequestedName', () => {
     assert.equal(findDishByRequestedName('bun bo', DISHES)?.name, 'Bún bò Huế');
   });
 
+  it('khớp khi tên món có thêm chữ trước, sau', () => {
+    assert.equal(findDishByRequestedName('pho bo tai nam mot to', DISHES)?.name, 'Phở bò tái nạm');
+    assert.equal(findDishByRequestedName('toi dang an kieng thi ca loc kho to co duoc', DISHES)?.name, 'Cá lóc kho tộ');
+    assert.equal(findDishByRequestedName('bun thai hai san mot bat', DISHES)?.name, 'Bún thái hải sản');
+  });
+
   it('không khớp món chỉ giống một phần', () => {
     for (const q of ['banh chung', 'thit dong', 'lau thai', 'che buoi', 'suon xao chua ngot', 'ga nuong mat ong', 'chao long']) {
       assert.equal(findDishByRequestedName(q, DISHES), null, q);
